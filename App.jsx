@@ -5,6 +5,11 @@ import { VoiceRecorder, VoicePlayer, deleteRecording } from "./VoiceRecorder.jsx
 const CONTEXTS = ["📥 Inbox", "🏠 Maison", "💼 Travail BTP", "🔒 Vie privée", "📞 Appels", "🛒 Courses", "🌴 Guadeloupe", "📚 Lecture"];
 const PRIVATE_CONTEXT = "🔒 Vie privée";
 const STATUSES = ["À traiter", "En cours", "Délégué", "Terminé"];
+const PRIORITIES = [
+  { value: "high", label: "🔴 Haute", rank: 0 },
+  { value: "medium", label: "🟠 Moyenne", rank: 1 },
+  { value: "low", label: "🟢 Basse", rank: 2 },
+];
 const STATUS_COLORS = {
   "À traiter": { bg: "#FFF3CD", text: "#856404", dot: "#FFC107" },
   "En cours":  { bg: "#D1ECF1", text: "#0C5460", dot: "#17A2B8" },
@@ -28,12 +33,23 @@ export default function GTDApp() {
   const [editId, setEditId] = useState(null);
   const [editText, setEditText] = useState("");
   const [search, setSearch] = useState("");
+  const [sortMode, setSortMode] = useState(() => localStorage.getItem("gtd_sort_mode") || "updated");
+  const [draggedId, setDraggedId] = useState(null);
 
   const [focusTaskId, setFocusTaskId] = useState(null);
   const focusTask = tasks.find(task => task.id === focusTaskId);
   const inputRef = useRef();
 
   useEffect(() => { saveTasks(tasks); }, [tasks]);
+  useEffect(() => { localStorage.setItem("gtd_sort_mode", sortMode); }, [sortMode]);
+
+  const now = () => new Date().toISOString();
+  const touchTask = (task, changes, entry = null) => ({
+    ...task,
+    ...changes,
+    updatedAt: now(),
+    history: entry ? [...(task.history ?? []), entry] : (task.history ?? []),
+  });
 
   const startFocus = (task) => {
     setFocusTaskId(task.id);
@@ -43,7 +59,8 @@ export default function GTDApp() {
   const addTask = (voiceId = null) => {
     const trimmed = input.trim();
     if (!trimmed && !voiceId) return;
-    setTasks(prev => [{ id: Date.now(), text: trimmed || "Mémo vocal", context: tab === "private" ? PRIVATE_CONTEXT : context, history: voiceId ? [{ at: new Date().toISOString(), kind: "voice", text: "Mémo vocal", voiceId }] : [], status: "À traiter", createdAt: new Date().toLocaleDateString("fr-FR"), note: "" }, ...prev]);
+    const createdAtIso = now();
+    setTasks(prev => [{ id: Date.now(), text: trimmed || "Mémo vocal", context: tab === "private" ? PRIVATE_CONTEXT : context, priority: "medium", history: voiceId ? [{ at: createdAtIso, kind: "voice", text: "Mémo vocal", voiceId }] : [], status: "À traiter", createdAt: new Date().toLocaleDateString("fr-FR"), createdAtIso, updatedAt: createdAtIso, note: "" }, ...prev]);
     setInput("");
     inputRef.current?.focus();
   };
@@ -52,13 +69,19 @@ export default function GTDApp() {
     const at = new Date().toISOString();
     setTasks(prev => prev.map(task => {
       if (task.id !== id || task.status === status) return task;
-      return {
-        ...task,
-        status,
-        history: [...(task.history ?? []), { at, kind: "status", text: `${task.status} → ${status}` }],
-      };
+      return touchTask(task, { status }, { at, kind: "status", text: `${task.status} → ${status}` });
     }));
   };
+
+  const updateContext = (id, nextContext) => setTasks(prev => prev.map(task =>
+    task.id === id && task.context !== nextContext
+      ? touchTask(task, { context: nextContext }, { at: now(), kind: "category", text: `${task.context} → ${nextContext}` })
+      : task));
+
+  const updatePriority = (id, priority) => setTasks(prev => prev.map(task =>
+    task.id === id && (task.priority || "medium") !== priority
+      ? touchTask(task, { priority }, { at: now(), kind: "priority", text: PRIORITIES.find(p => p.value === priority)?.label })
+      : task));
 
   const addFocusToHistory = (interval) => {
     if (interval.taskId == null) return;
@@ -70,7 +93,7 @@ export default function GTDApp() {
         `Envie à ${mmss(second)}${interval.notes[index] ? ` · ${interval.notes[index]}` : ""}`),
     };
     setTasks(previous => previous.map(task => task.id === interval.taskId
-      ? { ...task, history: [...(task.history ?? []), entry] }
+      ? touchTask(task, {}, entry)
       : task));
   };
 
@@ -80,7 +103,7 @@ export default function GTDApp() {
     if (!text) return;
     const entry = { at: new Date().toISOString(), kind: "note", text };
     setTasks(prev => prev.map(task => task.id === id
-      ? { ...task, history: [...(task.history ?? []), entry] }
+      ? touchTask(task, {}, entry)
       : task));
     event.currentTarget.reset();
   };
@@ -91,18 +114,14 @@ export default function GTDApp() {
   };
   const addVoiceFollowUp = (id, voiceId) => {
     setTasks(prev => prev.map(task => task.id === id
-      ? { ...task, history: [...(task.history ?? []), { at: new Date().toISOString(), kind: "voice", text: "Mémo vocal", voiceId }] }
+      ? touchTask(task, {}, { at: now(), kind: "voice", text: "Mémo vocal", voiceId })
       : task));
   };
   const saveEdit = (id) => {
     const at = new Date().toISOString();
     setTasks(prev => prev.map(task => {
       if (task.id !== id || task.text === editText) return task;
-      return {
-        ...task,
-        text: editText,
-        history: [...(task.history ?? []), { at, kind: "edit", text: editText, previous: task.text }],
-      };
+      return touchTask(task, { text: editText }, { at, kind: "edit", text: editText, previous: task.text });
     }));
     setEditId(null);
   };
@@ -113,7 +132,34 @@ export default function GTDApp() {
     const matchCtx = filterCtx === "Tous" || t.context === filterCtx;
     const matchSearch = t.text.toLowerCase().includes(search.toLowerCase());
     return matchStatus && matchCtx && matchSearch;
+  }).sort((a, b) => {
+    if (sortMode === "manual") return 0;
+    if (sortMode === "oldest") return String(a.createdAtIso || "").localeCompare(String(b.createdAtIso || ""));
+    if (sortMode === "priority") {
+      const rank = value => PRIORITIES.find(p => p.value === (value || "medium"))?.rank ?? 1;
+      return rank(a.priority) - rank(b.priority) || String(b.updatedAt || b.createdAtIso || "").localeCompare(String(a.updatedAt || a.createdAtIso || ""));
+    }
+    return String(b.updatedAt || b.createdAtIso || "").localeCompare(String(a.updatedAt || a.createdAtIso || ""));
   });
+
+  const moveTask = (sourceId, targetId) => {
+    if (sourceId === targetId) return;
+    setTasks(prev => {
+      const next = [...prev];
+      const from = next.findIndex(task => task.id === sourceId);
+      const to = next.findIndex(task => task.id === targetId);
+      if (from < 0 || to < 0) return prev;
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+  };
+
+  const moveByOne = (id, direction) => {
+    const index = filtered.findIndex(task => task.id === id);
+    const target = filtered[index + direction];
+    if (target) moveTask(id, target.id);
+  };
 
   const counts = STATUSES.reduce((acc, s) => { acc[s] = visibleTasks.filter(t => t.status === s).length; return acc; }, {});
 
@@ -201,7 +247,16 @@ export default function GTDApp() {
                 <option value="Tous">Tous contextes</option>
                 {CONTEXTS.filter(c => c !== PRIVATE_CONTEXT).map(c => <option key={c}>{c}</option>)}
               </select>}
+              <select value={sortMode} onChange={e => setSortMode(e.target.value)} aria-label="Classement des captures"
+                style={{ border: "1px solid #D0C8B0", borderRadius: 6, padding: "6px 8px", fontSize: 12, background: "#fff", color: "#1A1A2E", fontFamily: "sans-serif", cursor: "pointer" }}>
+                <option value="updated">↥ Dernière actualisation</option>
+                <option value="oldest">↧ Plus anciennes</option>
+                <option value="priority">⚑ Priorité</option>
+                <option value="manual">↕ Classement manuel</option>
+              </select>
             </div>
+
+            {sortMode === "manual" && <p className="manual-sort-hint">Maintiens puis glisse une capture, ou utilise les flèches ↑ ↓.</p>}
 
             {/* Task list */}
             {filtered.length === 0 && (
@@ -215,7 +270,13 @@ export default function GTDApp() {
                 const sc = STATUS_COLORS[task.status];
                 const isEdit = editId === task.id;
                 return (
-                  <div key={task.id} style={{ background: "#fff", border: "1px solid #E0D8C8", borderLeft: `4px solid ${sc.dot}`, borderRadius: 8, padding: "12px 14px", display: "flex", gap: 10, alignItems: "flex-start" }}>
+                  <div key={task.id} draggable={sortMode === "manual"}
+                    onDragStart={() => setDraggedId(task.id)} onDragEnd={() => setDraggedId(null)}
+                    onDragOver={event => { if (sortMode === "manual") event.preventDefault(); }}
+                    onDrop={() => { if (sortMode === "manual" && draggedId) moveTask(draggedId, task.id); }}
+                    className={`${sortMode === "manual" ? "task-manual" : ""} ${draggedId === task.id ? "task-dragging" : ""}`}
+                    style={{ background: "#fff", border: "1px solid #E0D8C8", borderLeft: `4px solid ${sc.dot}`, borderRadius: 8, padding: "12px 14px", display: "flex", gap: 10, alignItems: "flex-start" }}>
+                    {sortMode === "manual" && <span className="drag-handle" title="Déplacer">⠿</span>}
                     <div style={{ flex: 1, minWidth: 0 }}>
                       {isEdit ? (
                         <textarea value={editText} onChange={e => setEditText(e.target.value)} autoFocus rows={2}
@@ -224,8 +285,16 @@ export default function GTDApp() {
                         <p style={{ margin: "0 0 6px", fontSize: 14, color: task.status === "Terminé" ? "#B0A898" : "#1A1A2E", textDecoration: task.status === "Terminé" ? "line-through" : "none", lineHeight: 1.5 }}>{task.text}</p>
                       )}
                       <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                        <span style={{ fontSize: 10, color: "#9A9080", fontFamily: "sans-serif", background: "#F0EAD6", padding: "2px 7px", borderRadius: 10 }}>{task.context}</span>
+                        <select value={task.context} onChange={e => updateContext(task.id, e.target.value)} title="Catégorie"
+                          style={{ fontSize: 10, border: "1px solid #D0C8B0", background: "#F0EAD6", color: "#5A5040", borderRadius: 10, padding: "2px 5px", fontFamily: "sans-serif" }}>
+                          {CONTEXTS.map(c => <option key={c}>{c}</option>)}
+                        </select>
+                        <select value={task.priority || "medium"} onChange={e => updatePriority(task.id, e.target.value)} title="Priorité"
+                          style={{ fontSize: 10, border: "1px solid #D0C8B0", background: "#fff", color: "#5A5040", borderRadius: 10, padding: "2px 5px", fontFamily: "sans-serif" }}>
+                          {PRIORITIES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+                        </select>
                         <span style={{ fontSize: 10, color: "#B0A898", fontFamily: "sans-serif" }}>{task.createdAt}</span>
+                        {task.updatedAt && <span style={{ fontSize: 10, color: "#8A7A60", fontFamily: "sans-serif" }}>Actualisée {new Date(task.updatedAt).toLocaleDateString("fr-FR")}</span>}
                         <select value={task.status} onChange={e => updateStatus(task.id, e.target.value)}
                           style={{ fontSize: 10, border: `1px solid ${sc.dot}`, background: sc.bg, color: sc.text, borderRadius: 10, padding: "2px 6px", fontFamily: "sans-serif", cursor: "pointer" }}>
                           {STATUSES.map(s => <option key={s}>{s}</option>)}
@@ -242,7 +311,7 @@ export default function GTDApp() {
                                 dateStyle: "short",
                                 timeStyle: "short",
                               })}</time>
-                              <strong>{ { status: "Statut", edit: "Modification", note: "Note", focus: "Focus", voice: "Vocal" }[entry.kind] }</strong>
+                              <strong>{ { status: "Statut", edit: "Modification", note: "Note", focus: "Focus", voice: "Vocal", category: "Catégorie", priority: "Priorité" }[entry.kind] }</strong>
                               {entry.kind === "edit" && <div>Avant · {entry.previous}</div>}
                               <div>{entry.text}</div>
                               {entry.voiceId && <VoicePlayer id={entry.voiceId} />}
@@ -268,6 +337,10 @@ export default function GTDApp() {
                         </>
                       ) : (
                         <>
+                          {sortMode === "manual" && <div className="manual-arrows">
+                            <button onClick={() => moveByOne(task.id, -1)} style={btnStyle("#6C757D")} title="Monter">↑</button>
+                            <button onClick={() => moveByOne(task.id, 1)} style={btnStyle("#6C757D")} title="Descendre">↓</button>
+                          </div>}
                           <button onClick={() => startFocus(task)} style={btnStyle("#E74C3C")} title="Mode Focus">🔥</button>
                           <button onClick={() => { setEditId(task.id); setEditText(task.text); }} style={btnStyle("#C9A84C")} title="Modifier">✏️</button>
                           <button onClick={() => deleteTask(task.id)} style={btnStyle("#DC3545")} title="Supprimer">🗑</button>
@@ -279,7 +352,7 @@ export default function GTDApp() {
               })}
             </div>
 
-            {visibleTasks.length > 0 && (
+            {tasks.length > 0 && (
               <div style={{ marginTop: 20, textAlign: "center", fontSize: 11, color: "#C0B8A8", fontFamily: "sans-serif" }}>
                 {visibleTasks.filter(t => t.status === "Terminé").length} terminée(s) sur {visibleTasks.length}
               </div>
@@ -311,4 +384,3 @@ function btnStyle(color) {
     display: "flex", alignItems: "center", justifyContent: "center", padding: 0,
   };
 }
-

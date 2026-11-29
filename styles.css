@@ -92,3 +92,13 @@ html,body,#root{margin:0;min-height:100%;background:#F7F5F0}body{overscroll-beha
 .voice-error { color: #a32323; }
 .task-follow-up audio { display: block; width: min(100%, 300px); margin-top: 5px; }
 .focus-end-notice { padding: 12px; border-radius: 8px; background: #d4edda; color: #155724; font: 700 16px system-ui, sans-serif; }
+.manual-sort-hint { margin: -4px 0 12px; color: #6b6255; font: 12px/1.4 system-ui, sans-serif; }
+.task-manual { cursor: grab; touch-action: pan-y; }
+.task-manual:active { cursor: grabbing; }
+.task-dragging { opacity: .55; outline: 2px dashed #c9a84c; }
+.drag-handle { color: #8a806f; font: 22px/1 system-ui, sans-serif; user-select: none; }
+.manual-arrows { display: flex; gap: 3px; }
+@media (max-width: 520px) {
+  .manual-arrows { flex-direction: row; }
+  .drag-handle { display: none; }
+}
