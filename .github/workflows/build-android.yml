@@ -22,12 +22,21 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: android-build/package-lock.json
       - name: Extract Android project
         run: |
           rm -rf android-build
           mkdir android-build
           unzip -q gtd-focus-android-fiable.zip -d android-build
           chmod +x android-build/android/gradlew
+      - name: Install Capacitor dependencies
+        working-directory: android-build
+        run: npm ci
       - name: Build debug APK
         working-directory: android-build/android
         run: ./gradlew assembleDebug --stacktrace
