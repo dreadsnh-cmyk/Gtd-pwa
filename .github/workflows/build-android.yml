@@ -22,8 +22,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
-          cache-dependency-path: android-build/android/**/*.gradle*
       - name: Extract Android project
         run: |
           rm -rf android-build
