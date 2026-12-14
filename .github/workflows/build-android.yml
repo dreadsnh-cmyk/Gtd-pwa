@@ -32,16 +32,18 @@ jobs:
           mkdir android-build
           unzip -q gtd-focus-android-fiable.zip -d android-build
           chmod +x android-build/android/gradlew
-      - name: Install Capacitor dependencies
+      - name: Install dependencies and synchronize Android
         working-directory: android-build
-        run: npm ci
+        run: |
+          npm ci
+          npm run android:sync
       - name: Build debug APK
         working-directory: android-build/android
         run: ./gradlew assembleDebug --stacktrace
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: gtd-focus-android-debug
+          name: gtd-focus-android-bip-v2
           path: android-build/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
