@@ -43,6 +43,15 @@ jobs:
         run: |
           npm ci
           npm run android:sync
+          sed -i 's/com.android.tools.build:gradle:9.4.1/com.android.tools.build:gradle:8.7.3/' android/build.gradle
+          sed -i 's/gradle-9.8.2-all.zip/gradle-8.11.1-all.zip/' android/gradle/wrapper/gradle-wrapper.properties
+          sed -i "s/compileSdkVersion = 37/compileSdkVersion = 35/" android/variables.gradle
+          sed -i "s/targetSdkVersion = 37/targetSdkVersion = 35/" android/variables.gradle
+          sed -i "s/androidxActivityVersion = '1.13.0'/androidxActivityVersion = '1.10.1'/" android/variables.gradle
+          sed -i "s/androidxAppCompatVersion = '1.8.0'/androidxAppCompatVersion = '1.7.0'/" android/variables.gradle
+          sed -i "s/androidxCoreVersion = '1.19.1'/androidxCoreVersion = '1.15.0'/" android/variables.gradle
+          sed -i "s/androidxFragmentVersion = '1.9.1'/androidxFragmentVersion = '1.8.5'/" android/variables.gradle
+          sed -i "s/androidxWebkitVersion = '1.17.1'/androidxWebkitVersion = '1.12.1'/" android/variables.gradle
       - name: Build debug APK
         working-directory: android-build/android
         run: ./gradlew assembleDebug --stacktrace
