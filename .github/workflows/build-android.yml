@@ -42,6 +42,7 @@ jobs:
         working-directory: android-build
         run: |
           npm ci
+          npm install --save-exact @capacitor/android@7.4.3 @capacitor/core@7.4.3 @capacitor/cli@7.4.3 @capacitor/local-notifications@7.0.3
           npm run android:sync
           sed -i 's/com.android.tools.build:gradle:9.4.1/com.android.tools.build:gradle:8.7.3/' android/build.gradle
           sed -i 's/gradle-9.8.2-all.zip/gradle-8.11.1-all.zip/' android/gradle/wrapper/gradle-wrapper.properties
