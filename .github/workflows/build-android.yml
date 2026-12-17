@@ -8,7 +8,7 @@ on:
       - .github/workflows/build-android.yml
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -63,3 +63,10 @@ jobs:
           path: android-build/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish APK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android-build/android/app/build/outputs/apk/debug/app-debug.apk gtd-focus-android-v1.6-micro-fixed.apk
+          gh release create v1.6.0-micro-fixed gtd-focus-android-v1.6-micro-fixed.apk --title "GTD Focus Android v1.6" --notes "Correction de la transmission de l’autorisation du microphone entre Android et la WebView."
