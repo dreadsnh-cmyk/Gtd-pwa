@@ -26,12 +26,18 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - name: Extract Android project
+      - name: Extract and patch Android project
+        env:
+          MAIN_ACTIVITY_B64: "cGFja2FnZSBmci5kcmVhZHMuZ3RkZm9jdXM7CgppbXBvcnQgYW5kcm9pZC5NYW5pZmVzdDsKaW1wb3J0IGFuZHJvaWQuY29udGVudC5wbS5QYWNrYWdlTWFuYWdlcjsKaW1wb3J0IGFuZHJvaWQub3MuQnVuZGxlOwppbXBvcnQgYW5kcm9pZC53ZWJraXQuUGVybWlzc2lvblJlcXVlc3Q7CmltcG9ydCBhbmRyb2lkeC5hbm5vdGF0aW9uLk5vbk51bGw7CmltcG9ydCBhbmRyb2lkeC5hY3Rpdml0eS5FZGdlVG9FZGdlOwppbXBvcnQgYW5kcm9pZHguY29yZS5hcHAuQWN0aXZpdHlDb21wYXQ7CmltcG9ydCBhbmRyb2lkeC5jb3JlLmNvbnRlbnQuQ29udGV4dENvbXBhdDsKaW1wb3J0IGNvbS5nZXRjYXBhY2l0b3IuQnJpZGdlQWN0aXZpdHk7CmltcG9ydCBjb20uZ2V0Y2FwYWNpdG9yLkJyaWRnZVdlYkNocm9tZUNsaWVudDsKCnB1YmxpYyBjbGFzcyBNYWluQWN0aXZpdHkgZXh0ZW5kcyBCcmlkZ2VBY3Rpdml0eSB7CgogICAgcHJpdmF0ZSBzdGF0aWMgZmluYWwgaW50IE1JQ1JPUEhPTkVfUEVSTUlTU0lPTl9SRVFVRVNUID0gMTAwMTsKCiAgICBAT3ZlcnJpZGUKICAgIHByb3RlY3RlZCB2b2lkIG9uQ3JlYXRlKEJ1bmRsZSBzYXZlZEluc3RhbmNlU3RhdGUpIHsKICAgICAgICBzdXBlci5vbkNyZWF0ZShzYXZlZEluc3RhbmNlU3RhdGUpOwogICAgICAgIEVkZ2VUb0VkZ2UuZW5hYmxlKHRoaXMpOwoKICAgICAgICAvLyBBbmRyb2lkIGFuZCB0aGUgZW1iZWRkZWQgV2ViVmlldyBlYWNoIGhhdmUgdGhlaXIgb3duIHBlcm1pc3Npb24gbGF5ZXIuCiAgICAgICAgLy8gS2VlcCBDYXBhY2l0b3IncyBXZWJDaHJvbWVDbGllbnQgZmVhdHVyZXMgd2hpbGUgZXhwbGljaXRseSBmb3J3YXJkaW5nCiAgICAgICAgLy8gdGhlIG1pY3JvcGhvbmUgY2FwdHVyZSByZXF1ZXN0IGZyb20gZ2V0VXNlck1lZGlhKCkuCiAgICAgICAgZ2V0QnJpZGdlKCkuZ2V0V2ViVmlldygpLnNldFdlYkNocm9tZUNsaWVudChuZXcgQnJpZGdlV2ViQ2hyb21lQ2xpZW50KGdldEJyaWRnZSgpKSB7CiAgICAgICAgICAgIEBPdmVycmlkZQogICAgICAgICAgICBwdWJsaWMgdm9pZCBvblBlcm1pc3Npb25SZXF1ZXN0KGZpbmFsIFBlcm1pc3Npb25SZXF1ZXN0IHJlcXVlc3QpIHsKICAgICAgICAgICAgICAgIHJ1bk9uVWlUaHJlYWQoKCkgLT4gewogICAgICAgICAgICAgICAgICAgIGlmIChDb250ZXh0Q29tcGF0LmNoZWNrU2VsZlBlcm1pc3Npb24oTWFpbkFjdGl2aXR5LnRoaXMsCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBNYW5pZmVzdC5wZXJtaXNzaW9uLlJFQ09SRF9BVURJTykgPT0gUGFja2FnZU1hbmFnZXIuUEVSTUlTU0lPTl9HUkFOVEVEKSB7CiAgICAgICAgICAgICAgICAgICAgICAgIHJlcXVlc3QuZ3JhbnQocmVxdWVzdC5nZXRSZXNvdXJjZXMoKSk7CiAgICAgICAgICAgICAgICAgICAgfSBlbHNlIHsKICAgICAgICAgICAgICAgICAgICAgICAgcmVxdWVzdC5kZW55KCk7CiAgICAgICAgICAgICAgICAgICAgICAgIEFjdGl2aXR5Q29tcGF0LnJlcXVlc3RQZXJtaXNzaW9ucyhNYWluQWN0aXZpdHkudGhpcywKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBuZXcgU3RyaW5nW117TWFuaWZlc3QucGVybWlzc2lvbi5SRUNPUkRfQVVESU99LAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIE1JQ1JPUEhPTkVfUEVSTUlTU0lPTl9SRVFVRVNUKTsKICAgICAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICB9KTsKICAgICAgICAgICAgfQogICAgICAgIH0pOwoKICAgICAgICBpZiAoQ29udGV4dENvbXBhdC5jaGVja1NlbGZQZXJtaXNzaW9uKHRoaXMsIE1hbmlmZXN0LnBlcm1pc3Npb24uUkVDT1JEX0FVRElPKQogICAgICAgICAgICAgICAgIT0gUGFja2FnZU1hbmFnZXIuUEVSTUlTU0lPTl9HUkFOVEVEKSB7CiAgICAgICAgICAgIEFjdGl2aXR5Q29tcGF0LnJlcXVlc3RQZXJtaXNzaW9ucyh0aGlzLAogICAgICAgICAgICAgICAgICAgIG5ldyBTdHJpbmdbXXtNYW5pZmVzdC5wZXJtaXNzaW9uLlJFQ09SRF9BVURJT30sCiAgICAgICAgICAgICAgICAgICAgTUlDUk9QSE9ORV9QRVJNSVNTSU9OX1JFUVVFU1QpOwogICAgICAgIH0KICAgIH0KCiAgICBAT3ZlcnJpZGUKICAgIHB1YmxpYyB2b2lkIG9uUmVxdWVzdFBlcm1pc3Npb25zUmVzdWx0KGludCByZXF1ZXN0Q29kZSwgQE5vbk51bGwgU3RyaW5nW10gcGVybWlzc2lvbnMsCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBATm9uTnVsbCBpbnRbXSBncmFudFJlc3VsdHMpIHsKICAgICAgICBzdXBlci5vblJlcXVlc3RQZXJtaXNzaW9uc1Jlc3VsdChyZXF1ZXN0Q29kZSwgcGVybWlzc2lvbnMsIGdyYW50UmVzdWx0cyk7CiAgICB9Cn0K"
         run: |
           rm -rf android-build
           mkdir android-build
           unzip -q gtd-focus-android-fiable.zip -d android-build
           chmod +x android-build/android/gradlew
+          echo "$MAIN_ACTIVITY_B64" | base64 --decode > android-build/android/app/src/main/java/fr/dreads/gtdfocus/MainActivity.java
+          sed -i '/android.permission.INTERNET/a\    <uses-permission android:name="android.permission.RECORD_AUDIO" />' android-build/android/app/src/main/AndroidManifest.xml
+          sed -i 's/versionCode 1/versionCode 15/' android-build/android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "1.5"/' android-build/android/app/build.gradle
       - name: Install dependencies and synchronize Android
         working-directory: android-build
         run: |
@@ -43,7 +49,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: gtd-focus-android-bip-v2
+          name: gtd-focus-android-v1.5-micro-webview
           path: android-build/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
