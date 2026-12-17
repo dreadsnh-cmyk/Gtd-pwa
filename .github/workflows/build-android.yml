@@ -33,11 +33,21 @@ jobs:
           rm -rf android-build
           mkdir android-build
           unzip -q gtd-focus-android-fiable.zip -d android-build
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android-build/src/VoiceRecorder.jsx")
+          s = p.read_text()
+          old = '} catch { setError("Accès au microphone refusé ou indisponible. Autorise le micro dans ton navigateur."); setBusy(false); }'
+          new = '} catch (err) { setError("Erreur micro : " + (err?.name || "inconnue") + " — " + (err?.message || String(err))); setBusy(false); }'
+          if old not in s:
+              raise SystemExit("VoiceRecorder catch block not found")
+          p.write_text(s.replace(old, new))
+          PY
           chmod +x android-build/android/gradlew
           echo "$MAIN_ACTIVITY_B64" | base64 --decode > android-build/android/app/src/main/java/fr/dreads/gtdfocus/MainActivity.java
           sed -i '/android.permission.INTERNET/a\    <uses-permission android:name="android.permission.RECORD_AUDIO" />' android-build/android/app/src/main/AndroidManifest.xml
-          sed -i 's/versionCode 1/versionCode 17/' android-build/android/app/build.gradle
-          sed -i 's/versionName "1.0"/versionName "1.6"/' android-build/android/app/build.gradle
+          sed -Ei 's/versionCode [0-9]+/versionCode 18/' android-build/android/app/build.gradle
+          sed -Ei 's/versionName "[^"]+"/versionName "1.8"/' android-build/android/app/build.gradle
       - name: Install dependencies and synchronize Android
         working-directory: android-build
         run: |
@@ -59,7 +69,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: gtd-focus-android-v1.6-micro-fixed
+          name: gtd-focus-android-v1.8-diagnostic
           path: android-build/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -68,5 +78,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android-build/android/app/build/outputs/apk/debug/app-debug.apk gtd-focus-android-v1.6-micro-fixed.apk
-          gh release create v1.6.0-micro-fixed gtd-focus-android-v1.6-micro-fixed.apk --title "GTD Focus Android v1.6" --notes "Correction de la transmission de l’autorisation du microphone entre Android et la WebView."
+          cp android-build/android/app/build/outputs/apk/debug/app-debug.apk gtd-focus-android-v1.8-diagnostic.apk
+          gh release create v1.8.0-diagnostic gtd-focus-android-v1.8-diagnostic.apk --title "GTD Focus Android v1.8" --notes "Diagnostic détaillé du microphone Android et WebView."
